@@ -1,0 +1,6 @@
+{
+  "name": "RentAnything",
+  "description": "Peer-to-peer rental marketplace for Nepal and beyond. Rent cars, apartments, cameras, agricultural gear, tools, and event equipment in NPR.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

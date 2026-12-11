@@ -1,0 +1,435 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isTokenEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (request.auth.token.email == 'jamesrumba43@gmail.com' && request.auth.token.email_verified == true)
+      );
+    }
+
+    // Validation Helpers
+    function isValidUserPublic(data, userId) {
+      return data.keys().hasAll(['uid', 'name', 'city', 'country', 'role', 'verifiedOwner', 'joinedAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'name', 'city', 'country', 'role', 'verifiedOwner', 'avatarUrl', 'bio', 'joinedAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && data.uid.size() <= 128
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.city is string && data.city.size() >= 1 && data.city.size() <= 80
+        && data.country is string && data.country.size() >= 1 && data.country.size() <= 60
+        && data.role in ['customer', 'owner', 'admin']
+        && data.verifiedOwner is bool
+        && data.joinedAt is string && data.joinedAt.size() <= 32
+        && data.updatedAt == request.time
+        && (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 1000))
+        && (!('bio' in data) || (data.bio is string && data.bio.size() <= 500));
+    }
+
+    function isValidUserPrivate(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'emailOtpVerified', 'suspended', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'phone', 'emailOtpVerified', 'suspended', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && data.uid.size() <= 128
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.emailOtpVerified is bool
+        && data.suspended is bool
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 40));
+    }
+
+    function isValidListing(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'category', 'city', 'description', 'dailyPrice', 'securityDeposit', 'availability', 'approvalStatus', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'category', 'country', 'province', 'district', 'city',
+          'neighborhood', 'area', 'latitude', 'longitude', 'isApproximateLocation',
+          'pickupAreaLabel', 'description', 'dailyPrice', 'securityDeposit',
+          'availability', 'approvalStatus', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 140
+        && data.category is string && data.category.size() >= 2 && data.category.size() <= 60
+        && data.city is string && data.city.size() >= 1 && data.city.size() <= 80
+        && data.description is string && data.description.size() >= 5 && data.description.size() <= 2500
+        && data.dailyPrice is number && data.dailyPrice >= 0
+        && data.securityDeposit is number && data.securityDeposit >= 0
+        && data.availability in ['available', 'paused', 'maintenance', 'unavailable']
+        && data.approvalStatus in ['approved', 'pending', 'rejected', 'suspended', 'removed']
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time
+        && (!('country' in data) || (data.country is string && data.country.size() >= 1 && data.country.size() <= 60))
+        && (!('province' in data) || (data.province is string && data.province.size() <= 80))
+        && (!('district' in data) || (data.district is string && data.district.size() <= 80))
+        && (!('neighborhood' in data) || (data.neighborhood is string && data.neighborhood.size() <= 120))
+        && (!('area' in data) || (data.area is string && data.area.size() <= 120))
+        && (!('latitude' in data) || (data.latitude is number && data.latitude >= -90 && data.latitude <= 90 && 'longitude' in data))
+        && (!('longitude' in data) || (data.longitude is number && data.longitude >= -180 && data.longitude <= 180 && 'latitude' in data))
+        && (!('isApproximateLocation' in data) || data.isApproximateLocation is bool)
+        && (!('pickupAreaLabel' in data) || (data.pickupAreaLabel is string && data.pickupAreaLabel.size() <= 160));
+    }
+
+    function isValidSaleListing(data) {
+      return data.keys().hasAll(['sellerId', 'title', 'category', 'condition', 'price', 'city', 'description', 'contactOption', 'status', 'approvalStatus', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['sellerId', 'title', 'category', 'condition', 'price', 'city', 'neighborhood', 'description', 'contactOption', 'contactNote', 'status', 'approvalStatus', 'createdAt', 'updatedAt'])
+        && data.sellerId is string && isValidId(data.sellerId)
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 140
+        && data.category is string && data.category.size() >= 2 && data.category.size() <= 60
+        && data.condition in ['new', 'like_new', 'good', 'fair', 'for_parts']
+        && data.price is number && data.price >= 1
+        && data.city is string && data.city.size() >= 1 && data.city.size() <= 80
+        && data.description is string && data.description.size() >= 5 && data.description.size() <= 2500
+        && data.contactOption in ['phone_message', 'phone_only', 'email_message', 'message_only']
+        && data.status in ['available', 'reserved', 'sold']
+        && data.approvalStatus in ['approved', 'pending', 'rejected', 'suspended', 'removed']
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time
+        && (!('neighborhood' in data) || (data.neighborhood is string && data.neighborhood.size() <= 120))
+        && (!('contactNote' in data) || (data.contactNote is string && data.contactNote.size() <= 300));
+    }
+
+    function isValidSaleInquiry(data) {
+      return data.keys().hasAll(['saleListingId', 'buyerId', 'sellerId', 'listingTitle', 'message', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['saleListingId', 'buyerId', 'sellerId', 'listingTitle', 'message', 'status', 'sellerReply', 'createdAt', 'updatedAt'])
+        && data.saleListingId is string && isValidId(data.saleListingId)
+        && data.buyerId is string && isValidId(data.buyerId)
+        && data.sellerId is string && isValidId(data.sellerId)
+        && data.listingTitle is string && data.listingTitle.size() >= 1 && data.listingTitle.size() <= 140
+        && data.message is string && data.message.size() >= 2 && data.message.size() <= 1500
+        && data.status in ['sent', 'read', 'replied']
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time
+        && (!('sellerReply' in data) || (data.sellerReply is string && data.sellerReply.size() <= 1500));
+    }
+
+    function isValidBooking(data) {
+      return data.keys().hasAll(['listingId', 'renterId', 'ownerId', 'startDate', 'endDate', 'rentalChargesTotal', 'securityDeposit', 'paymentMethod', 'paymentVerified', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['listingId', 'renterId', 'ownerId', 'startDate', 'endDate', 'rentalChargesTotal', 'securityDeposit', 'paymentMethod', 'paymentVerified', 'status', 'refundStatus', 'createdAt', 'updatedAt'])
+        && data.listingId is string && isValidId(data.listingId)
+        && data.renterId is string && isValidId(data.renterId)
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.startDate is string && data.startDate.size() == 10
+        && data.endDate is string && data.endDate.size() == 10
+        && data.rentalChargesTotal is number && data.rentalChargesTotal >= 0
+        && data.securityDeposit is number && data.securityDeposit >= 0
+        && data.paymentMethod in ['esewa', 'khalti', 'fonepay', 'card_intl', 'cash_pickup']
+        && data.paymentVerified is bool
+        && data.status in ['pending', 'confirmed', 'completed', 'rejected', 'cancelled']
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time
+        && (!('refundStatus' in data) || (data.refundStatus is string && data.refundStatus.size() <= 60));
+    }
+
+    function isValidComplaint(data) {
+      return data.keys().hasAll(['reporterId', 'reason', 'details', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['reporterId', 'listingId', 'listingType', 'listingTitle', 'targetUserId', 'reason', 'details', 'status', 'createdAt', 'updatedAt'])
+        && data.reporterId is string && isValidId(data.reporterId)
+        && data.reason is string && data.reason.size() >= 2 && data.reason.size() <= 140
+        && data.details is string && data.details.size() >= 3 && data.details.size() <= 2000
+        && data.status in ['open', 'owner_responded', 'investigating', 'resolved', 'dismissed']
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time
+        && (!('listingId' in data) || (data.listingId is string && isValidId(data.listingId)))
+        && (!('listingType' in data) || (data.listingType in ['rental', 'sale']))
+        && (!('listingTitle' in data) || (data.listingTitle is string && data.listingTitle.size() <= 140))
+        && (!('targetUserId' in data) || (data.targetUserId is string && isValidId(data.targetUserId)));
+    }
+
+    // Public user profiles (PII isolated to private subcollection)
+    match /users/{userId} {
+      allow get: if isValidId(userId);
+      allow list: if false;
+
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && isValidUserPublic(incoming(), userId)
+        && isOwner(userId)
+        && incoming().role in ['customer', 'owner']
+        && incoming().verifiedOwner == false;
+
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && isValidUserPublic(incoming(), userId)
+        && (
+          isAdmin() ||
+          (
+            isOwner(userId)
+            && isTokenEmailVerified()
+            && incoming().uid == existing().uid
+            && incoming().role == existing().role
+            && incoming().verifiedOwner == existing().verifiedOwner
+            && incoming().joinedAt == existing().joinedAt
+            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'city', 'avatarUrl', 'bio', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(userId);
+
+      // Private PII + OTP verification record
+      match /private/account {
+        allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow list: if false;
+
+        allow create: if isSignedIn()
+          && isValidId(userId)
+          && isOwner(userId)
+          && isValidUserPrivate(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().emailOtpVerified == false
+          && incoming().suspended == false;
+
+        allow update: if isSignedIn()
+          && isValidId(userId)
+          && isValidUserPrivate(incoming(), userId)
+          && (
+            isAdmin() ||
+            (
+              isOwner(userId)
+              && isTokenEmailVerified()
+              && incoming().uid == existing().uid
+              && incoming().email == existing().email
+              && incoming().emailOtpVerified == existing().emailOtpVerified
+              && incoming().suspended == existing().suspended
+              && incoming().createdAt == existing().createdAt
+              && incoming().diff(existing()).affectedKeys().hasOnly(['phone', 'updatedAt'])
+            )
+          );
+
+        allow delete: if false;
+      }
+    }
+
+    // Rental listings collection (separate from sale_listings)
+    match /listings/{listingId} {
+      allow get: if isValidId(listingId) && (
+        existing().approvalStatus == 'approved' ||
+        (isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin()))
+      );
+
+      allow list: if existing().approvalStatus == 'approved'
+        || (isSignedIn() && existing().ownerId == request.auth.uid)
+        || isAdmin();
+
+      allow create: if isTokenEmailVerified()
+        && isValidId(listingId)
+        && isValidListing(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && (isAdmin() || incoming().approvalStatus == 'pending');
+
+      allow update: if isTokenEmailVerified()
+        && isValidId(listingId)
+        && isValidListing(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin() ||
+          (
+            existing().ownerId == request.auth.uid
+            && incoming().approvalStatus == existing().approvalStatus
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'category', 'country', 'province', 'district', 'city',
+              'neighborhood', 'area', 'latitude', 'longitude', 'isApproximateLocation',
+              'pickupAreaLabel', 'description', 'dailyPrice', 'securityDeposit',
+              'availability', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isTokenEmailVerified()
+        && isValidId(listingId)
+        && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Sale listings collection (separate from rental listings)
+    match /sale_listings/{saleListingId} {
+      allow get: if isValidId(saleListingId) && (
+        existing().approvalStatus == 'approved' ||
+        (isSignedIn() && (existing().sellerId == request.auth.uid || isAdmin()))
+      );
+
+      allow list: if existing().approvalStatus == 'approved'
+        || (isSignedIn() && existing().sellerId == request.auth.uid)
+        || isAdmin();
+
+      allow create: if isTokenEmailVerified()
+        && isValidId(saleListingId)
+        && isValidSaleListing(incoming())
+        && incoming().sellerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().status == 'available'
+        && incoming().approvalStatus in ['approved', 'pending'];
+
+      allow update: if isTokenEmailVerified()
+        && isValidId(saleListingId)
+        && isValidSaleListing(incoming())
+        && incoming().sellerId == existing().sellerId
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin() ||
+          (
+            existing().sellerId == request.auth.uid
+            && incoming().approvalStatus == existing().approvalStatus
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'category', 'condition', 'price', 'city', 'neighborhood',
+              'description', 'contactOption', 'contactNote', 'status', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isTokenEmailVerified()
+        && isValidId(saleListingId)
+        && (existing().sellerId == request.auth.uid || isAdmin());
+    }
+
+    // Sale inquiries collection (private to buyer, seller, and admin)
+    match /sale_inquiries/{inquiryId} {
+      allow get: if isSignedIn()
+        && isValidId(inquiryId)
+        && (existing().buyerId == request.auth.uid || existing().sellerId == request.auth.uid || isAdmin());
+
+      allow list: if isSignedIn()
+        && (existing().buyerId == request.auth.uid || existing().sellerId == request.auth.uid || isAdmin());
+
+      allow create: if isTokenEmailVerified()
+        && isValidId(inquiryId)
+        && isValidSaleInquiry(incoming())
+        && incoming().buyerId == request.auth.uid
+        && incoming().status == 'sent'
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/sale_listings/$(incoming().saleListingId))
+        && get(/databases/$(database)/documents/sale_listings/$(incoming().saleListingId)).data.sellerId == incoming().sellerId;
+
+      allow update: if isTokenEmailVerified()
+        && isValidId(inquiryId)
+        && isValidSaleInquiry(incoming())
+        && incoming().saleListingId == existing().saleListingId
+        && incoming().buyerId == existing().buyerId
+        && incoming().sellerId == existing().sellerId
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin() ||
+          (
+            existing().sellerId == request.auth.uid
+            && incoming().status in ['read', 'replied']
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'sellerReply', 'updatedAt'])
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // Bookings collection
+    match /bookings/{bookingId} {
+      allow get: if isSignedIn()
+        && isValidId(bookingId)
+        && (existing().renterId == request.auth.uid || existing().ownerId == request.auth.uid || isAdmin());
+
+      allow list: if isSignedIn()
+        && (existing().renterId == request.auth.uid || existing().ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isTokenEmailVerified()
+        && isValidId(bookingId)
+        && isValidBooking(incoming())
+        && incoming().renterId == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().paymentVerified == false
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/listings/$(incoming().listingId))
+        && get(/databases/$(database)/documents/listings/$(incoming().listingId)).data.ownerId == incoming().ownerId;
+
+      allow update: if isTokenEmailVerified()
+        && isValidId(bookingId)
+        && isValidBooking(incoming())
+        && incoming().listingId == existing().listingId
+        && incoming().renterId == existing().renterId
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().paymentVerified == existing().paymentVerified
+        && !(existing().status in ['completed', 'cancelled', 'rejected'])
+        && (
+          isAdmin() ||
+          (
+            existing().renterId == request.auth.uid
+            && incoming().status == 'cancelled'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'refundStatus', 'updatedAt'])
+          ) ||
+          (
+            existing().ownerId == request.auth.uid
+            && incoming().status in ['confirmed', 'rejected', 'completed']
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'refundStatus', 'updatedAt'])
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // Complaints / Suspicious Listing Reports collection
+    match /complaints/{complaintId} {
+      allow get: if isSignedIn()
+        && isValidId(complaintId)
+        && (existing().reporterId == request.auth.uid || existing().targetUserId == request.auth.uid || isAdmin());
+
+      allow list: if isSignedIn()
+        && (existing().reporterId == request.auth.uid || existing().targetUserId == request.auth.uid || isAdmin());
+
+      allow create: if isTokenEmailVerified()
+        && isValidId(complaintId)
+        && isValidComplaint(incoming())
+        && incoming().reporterId == request.auth.uid
+        && incoming().status == 'open'
+        && incoming().createdAt == request.time;
+
+      allow update: if isTokenEmailVerified()
+        && isValidId(complaintId)
+        && isValidComplaint(incoming())
+        && incoming().reporterId == existing().reporterId
+        && incoming().createdAt == existing().createdAt
+        && !(existing().status in ['resolved', 'dismissed'])
+        && (
+          isAdmin() ||
+          (
+            existing().targetUserId == request.auth.uid
+            && incoming().status == 'owner_responded'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // Admin roles collection
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+  }
+}

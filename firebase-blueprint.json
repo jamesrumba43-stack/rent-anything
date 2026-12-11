@@ -1,0 +1,187 @@
+{
+  "entities": {
+    "UserPublic": {
+      "title": "UserPublic",
+      "description": "Publicly visible host or customer profile metadata without PII.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "city": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "country": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "role": { "type": "string", "enum": ["customer", "owner", "admin"] },
+        "verifiedOwner": { "type": "boolean" },
+        "avatarUrl": { "type": "string", "maxLength": 1000 },
+        "bio": { "type": "string", "maxLength": 500 },
+        "joinedAt": { "type": "string", "maxLength": 32 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "city", "country", "role", "verifiedOwner", "joinedAt"]
+    },
+    "UserPrivate": {
+      "title": "UserPrivate",
+      "description": "Private user account contact PII and email OTP verification state.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "emailOtpVerified": { "type": "boolean" },
+        "suspended": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "emailOtpVerified", "suspended"]
+    },
+    "Listing": {
+      "title": "Listing",
+      "description": "Peer-to-peer rental item listing in NPR.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "category": { "type": "string", "maxLength": 60 },
+        "country": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "province": { "type": "string", "maxLength": 80 },
+        "district": { "type": "string", "maxLength": 80 },
+        "city": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "neighborhood": { "type": "string", "maxLength": 120 },
+        "area": { "type": "string", "maxLength": 120 },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "isApproximateLocation": { "type": "boolean" },
+        "pickupAreaLabel": { "type": "string", "maxLength": 160 },
+        "description": { "type": "string", "minLength": 5, "maxLength": 2500 },
+        "dailyPrice": { "type": "number" },
+        "securityDeposit": { "type": "number" },
+        "availability": { "type": "string", "enum": ["available", "paused", "maintenance", "unavailable"] },
+        "approvalStatus": { "type": "string", "enum": ["approved", "pending", "rejected", "suspended", "removed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "category", "city", "description", "dailyPrice", "securityDeposit", "availability", "approvalStatus"]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "Rental booking record with payment, cancellation, and refund status.",
+      "type": "object",
+      "properties": {
+        "listingId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "renterId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "startDate": { "type": "string", "minLength": 10, "maxLength": 10 },
+        "endDate": { "type": "string", "minLength": 10, "maxLength": 10 },
+        "rentalChargesTotal": { "type": "number" },
+        "securityDeposit": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["esewa", "khalti", "fonepay", "card_intl", "cash_pickup"] },
+        "paymentVerified": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["pending", "confirmed", "completed", "rejected", "cancelled"] },
+        "refundStatus": { "type": "string", "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["listingId", "renterId", "ownerId", "startDate", "endDate", "rentalChargesTotal", "securityDeposit", "paymentMethod", "paymentVerified", "status"]
+    },
+    "SaleListing": {
+      "title": "SaleListing",
+      "description": "Peer-to-peer item listing for sale in NPR (kept separate from rental listings).",
+      "type": "object",
+      "properties": {
+        "sellerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "condition": { "type": "string", "enum": ["new", "like_new", "good", "fair", "for_parts"] },
+        "price": { "type": "number" },
+        "city": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "neighborhood": { "type": "string", "maxLength": 120 },
+        "description": { "type": "string", "minLength": 5, "maxLength": 2500 },
+        "contactOption": { "type": "string", "enum": ["phone_message", "phone_only", "email_message", "message_only"] },
+        "contactNote": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["available", "reserved", "sold"] },
+        "approvalStatus": { "type": "string", "enum": ["approved", "pending", "rejected", "suspended", "removed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sellerId", "title", "category", "condition", "price", "city", "description", "contactOption", "status", "approvalStatus"]
+    },
+    "SaleInquiry": {
+      "title": "SaleInquiry",
+      "description": "Buyer-to-seller contact inquiry on a sale listing.",
+      "type": "object",
+      "properties": {
+        "saleListingId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "buyerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sellerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "listingTitle": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "message": { "type": "string", "minLength": 2, "maxLength": 1500 },
+        "status": { "type": "string", "enum": ["sent", "read", "replied"] },
+        "sellerReply": { "type": "string", "maxLength": 1500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["saleListingId", "buyerId", "sellerId", "listingTitle", "message", "status"]
+    },
+    "Complaint": {
+      "title": "Complaint",
+      "description": "Suspicious listing or rental/sale dispute report for Trust & Safety.",
+      "type": "object",
+      "properties": {
+        "reporterId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "listingId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "listingType": { "type": "string", "enum": ["rental", "sale"] },
+        "listingTitle": { "type": "string", "maxLength": 140 },
+        "targetUserId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reason": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "details": { "type": "string", "minLength": 3, "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["open", "owner_responded", "investigating", "resolved", "dismissed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterId", "reason", "details", "status"]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Server-managed administrator role assignment.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "assignedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPublic" },
+      "description": "Public profile information for hosts and renters (no email/phone PII)."
+    },
+    "/users/{userId}/private/account": {
+      "schema": { "$ref": "#/entities/UserPrivate" },
+      "description": "Private PII (email, phone) and OTP verification state accessible only to the account owner or admin."
+    },
+    "/listings/{listingId}": {
+      "schema": { "$ref": "#/entities/Listing" },
+      "description": "Rental item listings with owner and admin approval state."
+    },
+    "/sale_listings/{saleListingId}": {
+      "schema": { "$ref": "#/entities/SaleListing" },
+      "description": "Products posted for sale by registered users, separate from rental listings."
+    },
+    "/sale_inquiries/{inquiryId}": {
+      "schema": { "$ref": "#/entities/SaleInquiry" },
+      "description": "Direct buyer-to-seller contact inquiries accessible only to buyer, seller, or admin."
+    },
+    "/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/Booking" },
+      "description": "Bookings accessible only to the renter, listing owner, or admin."
+    },
+    "/complaints/{complaintId}": {
+      "schema": { "$ref": "#/entities/Complaint" },
+      "description": "Suspicious listing reports and disputes accessible only to reporter, target user, or admin."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Administrator privilege documents."
+    }
+  }
+}
