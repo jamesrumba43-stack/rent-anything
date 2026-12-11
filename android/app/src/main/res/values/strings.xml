@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Rent Anything</string>
+    <string name="title_activity_main">Rent Anything</string>
+    <string name="package_name">com.rentanything.app</string>
+    <string name="custom_url_scheme">com.rentanything.app</string>
+</resources>
